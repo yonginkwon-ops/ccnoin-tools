@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>남부복지관 업무도구함</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 직원용 도구 모음: 도구 하나 = 카드 하나. 새 도구는 TOOLS 배열에 한 줄 추가 */
+:root{
+  --bg:#f3f5f2; --panel:#ffffff; --fg:#14201a; --muted:#56655c; --line:#d5ddd7;
+  --accent:#1f6b4a; --accent-ink:#ffffff; --hero:#0d4231; --hero-ink:#fffaf0; --gold:#ffd27a;
+  --display:"Gothic A1","Noto Sans KR","Malgun Gothic",sans-serif;
+  --body:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1511; --panel:#16211b; --fg:#eef4ef; --muted:#9fb2a6; --line:#2a3a31;
+  --accent:#3fae7c; --accent-ink:#06120c; --hero:#0a3022; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1511; --panel:#16211b; --fg:#eef4ef; --muted:#9fb2a6; --line:#2a3a31;
+  --accent:#3fae7c; --accent-ink:#06120c; --hero:#0a3022; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+.hero{background:var(--hero);color:var(--hero-ink);padding:40px max(16px,env(safe-area-inset-left,0px)) 36px}
+.hero-in,.main{max-width:1040px;margin:0 auto}
+.org{display:flex;align-items:center;gap:8px;color:#cde9d9;font-weight:700;font-size:.95rem}
+.org::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(28px,5vw,44px);margin:10px 0 6px;letter-spacing:-.01em}
+.hero p{margin:0;color:#cde9d9;max-width:40em}
+.main{padding:28px 16px 48px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.card .top{display:flex;align-items:center;gap:12px}
+.icon{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--accent) 14%,transparent);flex:none}
+.card h2{font-family:var(--display);font-size:1.25rem;margin:0}
+.tag{font-size:.75rem;color:var(--muted)}
+.card p{margin:0;color:var(--muted);font-size:.95rem}
+.card ul{margin:0;padding-left:1.1em;color:var(--muted);font-size:.9rem}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.btn{display:inline-block;text-decoration:none;font-weight:700;border-radius:9px;padding:10px 16px;border:1px solid var(--line);color:var(--fg);background:var(--panel)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.foot{margin-top:28px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="org">춘천남부노인복지관</div>
+    <h1>업무도구함</h1>
+    <p>직원들이 바로 쓸 수 있게 모아 둔 도구입니다. 카드를 눌러 여세요. 설치나 로그인은 필요 없습니다.</p>
+  </div>
+</header>
+
+<main class="main">
+  <div class="grid" id="grid"></div>
+  <p class="foot">도구 추가·수정 요청은 권용인에게 알려주세요.</p>
+</main>
+
+<script>
+// 새 도구를 넣을 때는 아래에 { ... } 하나를 추가하면 카드가 생깁니다.
+const TOOLS = [
+  {
+    icon: "🍚",
+    name: "식사 입장 순번",
+    tag: "경로식당 · 행사",
+    desc: "식당 모니터에 지금 입장할 번호를 크게 띄웁니다. 관리 화면에서 번호를 올리면 모든 화면이 바로 바뀝니다.",
+    points: ["모니터·TV: '안내 화면' 열고 전체 화면", "담당자: '관리 화면'에서 비밀번호 입력 후 번호 조작"],
+    links: [
+      { label: "안내 화면", href: "https://yonginkwon-ops.github.io/ccnoin-meal-queue/", primary: true },
+      { label: "관리 화면", href: "https://yonginkwon-ops.github.io/ccnoin-meal-queue/#admin" }
+    ]
+  },
+  {
+    icon: "📷",
+    name: "사진 날짜 도장",
+    tag: "사진 · 결과보고",
+    desc: "사진을 끌어넣으면 왼쪽 아래에 날짜·요일과 사업명을 찍어 저장합니다.",
+    points: ["사진은 이 컴퓨터 밖으로 나가지 않습니다", "여러 장을 한 번에 넣고 모두 저장할 수 있습니다"],
+    links: [{ label: "열기", href: "stamp.html", primary: true }]
+  }
+];
+
+const grid = document.getElementById("grid");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+grid.innerHTML = TOOLS.map(t => `
+  <article class="card">
+    <div class="top">
+      <div class="icon" aria-hidden="true">${t.icon}</div>
+      <div><h2>${esc(t.name)}</h2><div class="tag">${esc(t.tag)}</div></div>
+    </div>
+    <p>${esc(t.desc)}</p>
+    ${t.points ? `<ul>${t.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+    <div class="actions">
+      ${t.links.map(l => `<a class="btn${l.primary ? " primary" : ""}" href="${esc(l.href)}"${/^https?:/.test(l.href) ? ' target="_blank" rel="noopener"' : ""}>${esc(l.label)}</a>`).join("")}
+    </div>
+  </article>`).join("");
+</script>
+</body>
+</html>
