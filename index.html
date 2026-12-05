@@ -130,7 +130,7 @@ main{padding:10px 0 40px}
 .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;color:var(--ink2);background:var(--bg);border-radius:8px;padding:4px 9px}
 .badge svg.i{font-size:14px;color:var(--brand)}
-.actions{display:flex;gap:8px;margin-top:auto;padding-top:20px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:20px}
 .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 16px;border-radius:13px;
   font-weight:700;font-size:.98rem;text-decoration:none;white-space:nowrap;border:1px solid var(--line2);background:var(--surface);cursor:pointer;
   transition:background .12s,transform .08s}
@@ -325,14 +325,16 @@ const TOOLS = [
     added: "2026-12-05",
     desc: "2027년 노인복지관 평가지표 원문을 찾아 배점·평가기준·준비할 확인자료를 근거 쪽수와 함께 정리해 주는 질문 봇입니다.",
     keywords: "평가 평가지표 시설평가 2027 사회복지시설평가 챗봇 봇 AI 질문 배점 확인자료 중앙사회서비스원",
-    badges: [{ i: "chat", t: "물어보면 정리해 답함" }, { i: "shield", t: "기관 Claude 계정 로그인 필요" }],
+    badges: [{ i: "chat", t: "물어보면 정리해 답함" }, { i: "shield", t: "내 Claude 계정으로 사용" }],
     steps: [
-      "‘열기’를 누르면 claude.ai에서 도우미가 열립니다. (기관 Claude 계정으로 로그인)",
-      "“직원교육 몇 시간 인정돼?”처럼 편하게 묻거나, 왼쪽 지표 목록을 누르세요.",
+      "처음 한 번만: ‘Claude 로그인’을 눌러 내 계정으로 로그인하세요. 계정이 없으면 구글 계정이나 이메일로 1분이면 가입됩니다.",
+      "‘도우미 열기’를 누르고 첫 질문을 하면 ‘허락’ 창이 한 번 뜹니다. 허락을 누르면 끝! 다음부터는 바로 물어보면 됩니다.",
+      "“직원교육 몇 시간 인정돼?”처럼 편하게 묻거나, 왼쪽 지표 목록을 누르세요. (답은 내 Claude 사용량으로 만들어져요)",
       "답 끝의 ‘근거: PDF ○쪽’으로 원문을 꼭 확인하세요. 공식 확인이 필요하면 ‘공식 평가 AI’나 중앙사회서비스원(02-2271-9058)에 문의하세요."
     ],
     links: [
-      { label: "열기", href: "https://claude.ai/artifact/Xt4CqXni6pmUSbyEV434Zc", primary: true },
+      { label: "도우미 열기", href: "https://claude.ai/artifact/Xt4CqXni6pmUSbyEV434Zc", primary: true },
+      { label: "Claude 로그인", href: "https://claude.ai/login" },
       { label: "공식 평가 AI", href: "https://w4c.ai.kr/" }
     ]
   }
