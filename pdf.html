@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PDF 도구 · 업무도구함</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+/* PDF 도구 — 파일은 브라우저 안에서만 처리, 서버로 안 보냄.
+   저장: 크롬·엣지는 '바탕화면'이 먼저 열리는 저장 창, 그 밖의 브라우저는 다운로드 폴더 */
+:root{
+  --bg:#f5f7f5; --surface:#fff; --ink:#0f1a14; --ink2:#2b3830; --muted:#66736b; --line:#e3e8e4; --line2:#d3dbd5;
+  --brand:#1d6b4a; --brand-ink:#fff; --brand-weak:#e7f2ec; --danger:#c23a55;
+  --shadow:0 1px 2px rgba(16,40,28,.05),0 4px 14px rgba(16,40,28,.05);
+  --font:"Pretendard Variable",Pretendard,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0c120f; --surface:#151d18; --ink:#eef3ef; --ink2:#d3ddd6; --muted:#97a69d; --line:#243029; --line2:#2f3d35;
+  --brand:#3fb07d; --brand-ink:#04110a; --brand-weak:#173126; --danger:#f08ca0; --shadow:none; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;word-break:keep-all;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px;border-radius:10px}
+.wrap{max-width:1020px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left,0px))}
+
+.topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;gap:12px;height:64px}
+.back{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:600}
+.back img{height:36px}
+.back .t{display:flex;flex-direction:column;line-height:1.2}
+.back .t span{font-size:.78rem;color:var(--muted);font-weight:500}
+
+header.page{padding:30px 0 6px}
+header.page h1{font-size:clamp(26px,4vw,34px);letter-spacing:-.02em;margin:0 0 6px}
+header.page p{margin:0;color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.safe{display:inline-flex;align-items:center;gap:6px;font-size:.86rem;color:var(--brand);background:var(--brand-weak);padding:6px 12px;border-radius:999px;font-weight:600}
+
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:5px;margin:22px 0 16px;box-shadow:var(--shadow);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;height:48px;padding:0 16px;border:0;border-radius:12px;background:transparent;font-weight:700;font-size:.97rem;cursor:pointer;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--brand);color:var(--brand-ink)}
+.tab svg.i{font-size:18px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--shadow)}
+.panel > .desc{margin:0 0 14px;color:var(--muted);font-size:.95rem}
+.drop{border:2px dashed var(--line2);border-radius:16px;padding:32px 20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;display:block}
+.drop:hover,.drop.over{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 5%,transparent)}
+.drop .big{width:56px;height:56px;border-radius:16px;background:var(--brand-weak);color:var(--brand);display:grid;place-items:center;font-size:28px;margin:0 auto 12px}
+.drop b{display:block;font-size:1.06rem}
+.drop span{color:var(--muted);font-size:.92rem}
+.drop.compact{padding:14px;display:flex;align-items:center;justify-content:center;gap:10px}
+.drop.compact .big{width:36px;height:36px;font-size:20px;margin:0;border-radius:10px}
+.drop.compact b{display:inline;font-size:.97rem}
+.drop.compact span{display:none}
+input[type=file]{display:none}
+
+.files{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.file{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.file .no{width:28px;height:28px;border-radius:50%;background:var(--brand);color:var(--brand-ink);font-weight:800;font-size:.85rem;display:grid;place-items:center;flex:none}
+.file img{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none;background:var(--bg)}
+.file .nm{flex:1;min-width:0}
+.file .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.97rem}
+.file .nm span{color:var(--muted);font-size:.84rem}
+.file .err{color:var(--danger)}
+.ib{width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;display:grid;place-items:center;font-size:17px;color:var(--ink2);flex:none}
+.ib:hover{background:var(--bg)}
+.ib:disabled{opacity:.3;cursor:default}
+.ib.del:hover{color:var(--danger);border-color:var(--danger)}
+
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.bar .sum{flex:1;color:var(--muted);font-size:.94rem;min-width:180px}
+.bar .sum b{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border-radius:13px;font-weight:700;font-size:1rem;
+  border:1px solid var(--line2);background:var(--surface);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--bg)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{background:color-mix(in srgb,var(--brand) 88%,#000)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg.i{font-size:18px}
+.name{height:50px;border:1px solid var(--line2);border-radius:13px;padding:0 14px;background:var(--surface);min-width:0;flex:1 1 220px;max-width:340px}
+
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 12px}
+.tools .lbl{color:var(--muted);font-size:.9rem;margin-right:2px}
+.mini{height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);cursor:pointer;font-weight:600;font-size:.9rem}
+.mini:hover{border-color:var(--brand)}
+.range{height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 12px;width:170px;background:var(--surface)}
+
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0 4px}
+.opt{display:flex;flex-direction:column;gap:6px;font-size:.9rem;color:var(--muted);font-weight:600}
+.opt select,.opt input[type=number]{height:46px;border:1px solid var(--line2);border-radius:12px;padding:0 12px;background:var(--surface);color:var(--ink);font-weight:500;font-size:.97rem}
+.check{display:flex;align-items:center;gap:10px;height:46px;font-size:.95rem;color:var(--ink);font-weight:500;cursor:pointer;margin-top:auto}
+.check input{width:20px;height:20px;accent-color:var(--brand)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{flex:1;min-width:150px;display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ink);font-weight:500}
+.seg label:has(input:checked){border-color:var(--brand);background:var(--brand-weak)}
+.seg input{accent-color:var(--brand);margin-top:4px}
+.seg small{display:block;color:var(--muted);font-size:.82rem}
+
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:12px;max-height:560px;overflow:auto;padding:4px}
+.pg{position:relative;border:2px solid var(--line);border-radius:12px;padding:8px 8px 6px;background:var(--bg);text-align:center;transition:border-color .12s,opacity .12s}
+button.pg{cursor:pointer;font:inherit;color:inherit}
+.thumb{width:100%;aspect-ratio:1/1.414;display:grid;place-items:center;overflow:hidden}
+.thumb canvas,.thumb .ph{max-width:100%;max-height:100%;background:#fff;border-radius:3px;display:block;box-shadow:0 1px 3px rgba(0,0,0,.14);transition:transform .2s}
+.thumb .ph{width:100%;height:100%;display:grid;place-items:center;color:#aab;font-size:.8rem}
+.pg .n{font-size:.85rem;font-weight:600;margin-top:5px;color:var(--ink2)}
+.pg .ck{position:absolute;top:12px;right:12px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);display:grid;place-items:center;color:#fff;font-size:15px}
+.pg[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-weak)}
+.pg[aria-pressed="true"] .ck{background:var(--brand)}
+.pg[aria-pressed="false"] .ck svg{display:none}
+/* 쪽 정리 카드 */
+.org .pg{cursor:grab}
+.org .pg.dragging{opacity:.4}
+.org .pg.drop-before{box-shadow:-4px 0 0 var(--brand)}
+.org .pg.drop-after{box-shadow:4px 0 0 var(--brand)}
+.org .pg.deleted{border-style:dashed}
+.org .pg.deleted .thumb > *,.org .pg.deleted .n{opacity:.4}
+.org .pg.deleted .thumb::after{content:"뺌";position:absolute;inset:auto;background:var(--danger);color:#fff;font-weight:800;padding:4px 10px;border-radius:8px}
+.org .thumb{position:relative}
+.pg .acts{display:flex;justify-content:center;gap:4px;margin-top:6px}
+.pg .acts .ib{width:30px;height:30px;font-size:15px;border-radius:8px}
+
+.help{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.help div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:.9rem;color:var(--muted)}
+.help b{color:var(--ink);display:block;margin-bottom:2px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--surface);padding:12px 20px;border-radius:12px;font-weight:600;transition:.2s;pointer-events:none;z-index:50;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.busy{position:fixed;left:50%;top:80px;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);padding:10px 18px;border-radius:999px;z-index:40;font-weight:600}
+.busy.on{display:flex}
+.spin{width:18px;height:18px;border:3px solid var(--line2);border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+footer{color:var(--muted);font-size:.86rem;padding:28px 0 40px}
+@media (max-width:640px){
+  .tabs{flex-wrap:wrap}.tab{flex:1 1 calc(50% - 4px);padding:0 8px;font-size:.92rem}
+  .panel{padding:16px}
+  .bar .btn{flex:1}
+  .name{max-width:none}
+  .pages{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <a class="back" href="./">
+      <img src="img/emblem.png" alt="" width="39" height="36">
+      <span class="t"><span>← 업무도구함으로</span>PDF 도구</span>
+    </a>
+  </div>
+</header>
+
+<div class="wrap">
+  <header class="page">
+    <h1>PDF 도구</h1>
+    <p>합치기, 나누기, 쪽 정리, 사진을 PDF로, PDF를 사진으로, 쪽 번호 넣기를 한곳에서 합니다.</p>
+    <div class="chips">
+      <span class="safe"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>파일은 이 컴퓨터 안에서만 처리돼요</span>
+      <span class="safe" id="saveWhere"></span>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="merge"><svg class="i" viewBox="0 0 24 24"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.17 2.87L4 22"/><path d="m20 22-5-5"/></svg>합치기</button>
+    <button class="tab" role="tab" data-tab="split"><svg class="i" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.83L3 3"/><path d="m15 9 6-6"/></svg>나누기·쪽 뽑기</button>
+    <button class="tab" role="tab" data-tab="org"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>쪽 정리(회전·삭제)</button>
+    <button class="tab" role="tab" data-tab="img2pdf"><svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>사진 → PDF</button>
+    <button class="tab" role="tab" data-tab="pdf2img"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="13" r="2"/><path d="m20 17-1.1-1.1a2 2 0 0 0-2.8 0L10 22"/></svg>PDF → 사진</button>
+    <button class="tab" role="tab" data-tab="num"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/></svg>쪽 번호 넣기</button>
+  </div>
+
+  <!-- ① 합치기 -->
+  <section class="panel" id="merge">
+    <p class="desc">여러 PDF를 순서대로 이어 붙여 하나로 만듭니다.</p>
+    <label class="drop" id="mDrop">
+      <input type="file" id="mFile" accept="application/pdf,.pdf" multiple>
+      <div class="big"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></div>
+      <b>합칠 PDF들을 여기로 끌어다 놓으세요</b>
+      <span>또는 눌러서 고르기 · 여러 개를 한 번에 골라도 돼요</span>
+    </label>
+    <ol class="files" id="mList"></ol>
+    <div class="bar" id="mBar" hidden>
+      <div class="sum" id="mSum"></div>
+      <input class="name" id="mName" aria-label="저장할 파일 이름">
+      <button class="btn primary" id="mGo" disabled>합쳐서 저장</button>
+    </div>
+  </section>
+
+  <!-- ② 나누기 -->
+  <section class="panel" id="split" hidden>
+    <p class="desc">필요한 쪽만 골라 새 PDF로 만들거나, 한 쪽씩 따로 나눕니다.</p>
+    <label class="drop" id="sDrop">
+      <input type="file" id="sFile" accept="application/pdf,.pdf">
+      <div class="big"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+      <b>나눌 PDF 하나를 여기로 끌어다 놓으세요</b><span>또는 눌러서 고르기</span>
+    </label>
+    <div id="sWork" hidden>
+      <div class="tools">
+        <span class="lbl">쪽 고르기</span>
+        <button class="mini" id="sAll">모두 선택</button>
+        <button class="mini" id="sNone">모두 해제</button>
+        <input class="range" id="sRange" placeholder="쪽 번호 예: 1-3, 5" aria-label="쪽 번호로 고르기">
+        <button class="mini" id="sApply">적용</button>
+      </div>
+      <div class="pages" id="sPages"></div>
+      <div class="bar">
+        <div class="sum" id="sSum"></div>
+        <button class="btn" id="sEach">쪽마다 따로 저장</button>
+        <button class="btn primary" id="sGo">고른 쪽을 한 파일로</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 쪽 정리 -->
+  <section class="panel" id="org" hidden>
+    <p class="desc">스캔하다 뒤집힌 쪽을 돌리고, 빈 쪽은 빼고, 순서를 바꿉니다. 쪽 그림을 끌어서 옮길 수도 있어요.</p>
+    <label class="drop" id="oDrop">
+      <input type="file" id="oFile" accept="application/pdf,.pdf">
+      <div class="big"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></div>
+      <b>정리할 PDF 하나를 여기로 끌어다 놓으세요</b><span>또는 눌러서 고르기</span>
+    </label>
+    <div id="oWork" hidden>
+      <div class="tools">
+        <span class="lbl">한꺼번에</span>
+        <button class="mini" id="oRotAll">모두 오른쪽으로 돌리기</button>
+        <button class="mini" id="oReset">처음 상태로</button>
+      </div>
+      <div class="pages org" id="oPages"></div>
+      <div class="bar">
+        <div class="sum" id="oSum"></div>
+        <button class="btn primary" id="oGo">정리한 대로 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ④ 사진 → PDF -->
+  <section class="panel" id="img2pdf" hidden>
+    <p class="desc">영수증·서류·현장 사진을 PDF 한 파일로 묶습니다. 사진 하나가 한 쪽이 돼요.</p>
+    <label class="drop" id="iDrop">
+      <input type="file" id="iFile" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" multiple>
+      <div class="big"><svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg></div>
+      <b>사진들을 여기로 끌어다 놓으세요</b>
+      <span>JPG·PNG 사진 · 여러 장을 한 번에 넣어도 돼요 (아이폰 HEIC 사진은 안 돼요)</span>
+    </label>
+    <ol class="files" id="iList"></ol>
+    <div id="iOpts" hidden>
+      <div class="opts">
+        <div class="opt">쪽 크기
+          <div class="seg">
+            <label><input type="radio" name="iFit" value="a4" checked><span>A4에 맞추기<small>인쇄·제출용 (권장)</small></span></label>
+            <label><input type="radio" name="iFit" value="orig"><span>사진 크기 그대로<small>여백 없이</small></span></label>
+          </div>
+        </div>
+      </div>
+      <div class="bar">
+        <div class="sum" id="iSum"></div>
+        <input class="name" id="iName" aria-label="저장할 파일 이름">
+        <button class="btn primary" id="iGo">PDF로 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⑤ PDF → 사진 -->
+  <section class="panel" id="pdf2img" hidden>
+    <p class="desc">PDF의 각 쪽을 사진(JPG)으로 바꿉니다. 카톡·문자로 보내거나 홍보물에 넣을 때 쓰세요.</p>
+    <label class="drop" id="jDrop">
+      <input type="file" id="jFile" accept="application/pdf,.pdf">
+      <div class="big"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+      <b>사진으로 바꿀 PDF 하나를 끌어다 놓으세요</b><span>또는 눌러서 고르기</span>
+    </label>
+    <div id="jWork" hidden>
+      <div class="tools">
+        <span class="lbl">바꿀 쪽</span>
+        <button class="mini" id="jAll">모두 선택</button>
+        <button class="mini" id="jNone">모두 해제</button>
+      </div>
+      <div class="pages" id="jPages"></div>
+      <div class="opts">
+        <label class="opt">화질
+          <select id="jQ"><option value="1.5">보통 (카톡·문자용, 파일 작음)</option><option value="2.5" selected>선명 (권장)</option><option value="4">아주 선명 (인쇄용, 파일 큼)</option></select>
+        </label>
+      </div>
+      <div class="bar">
+        <div class="sum" id="jSum"></div>
+        <button class="btn primary" id="jGo">사진으로 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⑥ 쪽 번호 -->
+  <section class="panel" id="num" hidden>
+    <p class="desc">결과보고서·회의자료에 쪽 번호를 찍습니다.</p>
+    <label class="drop" id="nDrop">
+      <input type="file" id="nFile" accept="application/pdf,.pdf">
+      <div class="big"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/></svg></div>
+      <b>쪽 번호를 넣을 PDF 하나를 끌어다 놓으세요</b><span>또는 눌러서 고르기</span>
+    </label>
+    <div id="nWork" hidden>
+      <div class="opts">
+        <label class="opt">위치
+          <select id="nPos"><option value="bc">아래 가운데</option><option value="br">아래 오른쪽</option><option value="tr">위 오른쪽</option></select>
+        </label>
+        <label class="opt">모양
+          <select id="nFmt"><option value="dash">- 1 -</option><option value="plain">1</option><option value="of">1 / 전체</option></select>
+        </label>
+        <label class="opt">시작 번호
+          <input type="number" id="nStart" value="1" min="0" step="1">
+        </label>
+        <label class="check"><input type="checkbox" id="nSkip">첫 쪽(표지)에는 번호 안 넣기</label>
+      </div>
+      <div class="bar">
+        <div class="sum" id="nSum"></div>
+        <button class="btn primary" id="nGo">번호 넣어 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="help">
+    <div><b>어디에 저장되나요?</b><span id="helpSave"></span></div>
+    <div><b>순서 바꾸기</b>파일 목록은 ↑↓ 버튼으로, 쪽 정리는 쪽 그림을 끌어서 옮기세요.</div>
+    <div><b>안 되는 파일</b>암호가 걸린 PDF와 아이폰 HEIC 사진은 처리할 수 없어요.</div>
+  </div>
+  <footer>문제가 생기면 권용인에게 알려주세요.</footer>
+</div>
+<div class="busy" id="busy"><div class="spin"></div><span id="busyT">처리 중이에요…</span></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const svg = p => `<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
+const I = {
+  up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  rot: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>'
+};
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
+const today = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`; };
+const base = n => n.replace(/\.[^.]+$/, "");
+const isPdf = f => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 4500); }
+function busy(on, t) { $("#busy").classList.toggle("on", on); if (t) $("#busyT").textContent = t; }
+async function loadPdf(buf) { return PDFLib.PDFDocument.load(buf); }
+const pdfErr = e => /encrypt/i.test(e?.message || "") ? "암호가 걸린 PDF라 열 수 없어요" : "열 수 없는 PDF예요";
+
+/* ── 저장: 크롬·엣지는 바탕화면이 먼저 열리는 저장 창, 아니면 다운로드 폴더 ── */
+const KIND = {
+  pdf: { mime: "application/pdf", type: { description: "PDF 파일", accept: { "application/pdf": [".pdf"] } } },
+  zip: { mime: "application/zip", type: { description: "압축 파일", accept: { "application/zip": [".zip"] } } },
+  jpg: { mime: "image/jpeg",      type: { description: "사진 파일", accept: { "image/jpeg": [".jpg", ".jpeg"] } } }
+};
+const canPick = "showSaveFilePicker" in window && window.self === window.top;
+$("#saveWhere").innerHTML = canPick
+  ? `${svg('<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>')}저장할 때 바탕화면이 먼저 열려요`
+  : `${svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>')}저장하면 다운로드 폴더로 가요`;
+$("#helpSave").textContent = canPick
+  ? "저장 버튼을 누르면 바탕화면이 열린 저장 창이 떠요. 이름을 확인하고 ‘저장’만 누르면 바탕화면에 생겨요. 다른 폴더를 골라도 돼요."
+  : "이 브라우저에서는 ‘다운로드’ 폴더로 저장돼요. Ctrl + J를 누르면 바로 찾을 수 있어요. 크롬이나 엣지로 열면 바탕화면에 바로 저장할 수 있어요.";
+function download(bytes, name, mime) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+/* 클릭하자마자 저장 창을 먼저 띄우고(브라우저 규칙), 그다음 파일을 만듭니다 */
+/* 윈도우 파일 이름에 못 쓰는 글자 정리 + 너무 긴 이름 줄이기 */
+function safeName(n) {
+  const m = String(n).match(/^(.*?)(\.[A-Za-z0-9]{2,4})?$/), ext = m[2] || "";
+  let b = m[1].replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "").trim() || "문서";
+  if (b.length > 80) b = b.slice(0, 80) + "…";
+  return b + ext;
+}
+class UserError extends Error {}
+let saving = false;
+async function saveFlow({ name, kind, msg, make }) {
+  if (saving) return;                 // 두 번 눌러도 한 번만
+  saving = true; name = safeName(name);
+  let handle = null;
+  try {
+    if (canPick) {
+      try { handle = await window.showSaveFilePicker({ suggestedName: name, startIn: "desktop", types: [KIND[kind].type] }); }
+      catch (e) {
+        if (e.name === "AbortError") return;                       // 저장 창에서 취소
+        if (e.name === "NotAllowedError") return toast("저장 창이 이미 떠 있어요. 그 창에서 ‘저장’을 눌러 주세요");
+        handle = null;                                            // 저장 창을 못 쓰는 환경 → 다운로드 폴더
+      }
+    }
+    busy(true, msg || "만드는 중이에요…");
+    let made;
+    try { made = await make(); }
+    catch (e) {
+      console.error(e);
+      if (handle?.remove) { try { await handle.remove(); } catch {} }   // 미리 생긴 빈 파일 지우기
+      return toast(e instanceof UserError ? e.message : "만들다가 문제가 생겼어요. 파일이 손상되지 않았는지 확인해 주세요");
+    }
+    const { bytes, info = "" } = made;
+    if (handle) {
+      try { const w = await handle.createWritable(); await w.write(new Blob([bytes], { type: KIND[kind].mime })); await w.close(); }
+      catch (e) { console.error(e); return toast("저장하지 못했어요. 같은 이름의 파일이 열려 있으면 닫고 다시 해 주세요"); }
+      toast(`저장했어요: ${handle.name}${info ? " · " + info : ""}`);
+    } else {
+      download(bytes, name, KIND[kind].mime);
+      toast(`다운로드 폴더에 저장했어요${info ? " · " + info : ""} (Ctrl+J로 확인)`);
+    }
+  } finally { busy(false); saving = false; }
+}
+
+/* ── 공통: 탭, 끌어다 놓기, 쪽 그림 ── */
+const TABS = ["merge","split","org","img2pdf","pdf2img","num"];
+function showTab(t) {
+  if (!TABS.includes(t)) t = "merge";
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === t));
+  TABS.forEach(id => $("#" + id).hidden = id !== t);
+}
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); }));
+showTab(location.hash.slice(1));
+function dropzone(zone, input, onFiles) {
+  input.addEventListener("change", () => { const f = [...input.files]; input.value = ""; onFiles(f); });
+  ["dragenter","dragover"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", e => { if (e.dataTransfer.files.length) onFiles([...e.dataTransfer.files]); });
+}
+["dragover","drop"].forEach(ev => window.addEventListener(ev, e => e.preventDefault()));
+function compact(zone, text) { zone.classList.add("compact"); zone.querySelector("b").textContent = text; }
+
+let pdfjs = null;
+async function getPdfjs() {
+  if (!pdfjs) {
+    pdfjs = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+  }
+  return pdfjs;
+}
+async function openJs(buf) { return (await getPdfjs()).getDocument({ data: new Uint8Array(buf.slice(0)) }).promise; }
+async function renderPage(doc, n, width = 0, scale = 1) {
+  const page = await doc.getPage(n);
+  const s = width ? width / page.getViewport({ scale: 1 }).width : scale;
+  const vp = page.getViewport({ scale: s });
+  const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return c;
+}
+/* root 안의 [data-p] .ph 자리에 쪽 그림을 차례로 그려 넣음. token이 바뀌면(다른 파일) 멈춤 */
+async function fillThumbs(buf, root, token, getToken) {
+  try {
+    const doc = await openJs(buf);
+    for (let i = 1; i <= doc.numPages && getToken() === token; i++) {
+      const c = await renderPage(doc, i, 200);
+      const slot = root.querySelector(`[data-p="${i - 1}"] .ph`); if (slot) slot.replaceWith(c);
+    }
+  } catch (e) { console.warn("쪽 그림을 못 그렸어요", e); }
+}
+const pageCard = (i, extra = "") => `<div class="thumb"><div class="ph">${i + 1}</div></div><div class="n">${i + 1}쪽</div>${extra}`;
+function selectable(root, count, onChange) {
+  root.innerHTML = Array.from({ length: count }, (_, i) =>
+    `<button class="pg" type="button" data-p="${i}" aria-pressed="false" aria-label="${i + 1}쪽">${pageCard(i, `<span class="ck">${svg(I.check)}</span>`)}</button>`).join("");
+  root.onclick = e => { const b = e.target.closest(".pg"); if (b) onChange(+b.dataset.p); };
+}
+const rangeLabel = idx => {
+  const r = []; let s = idx[0], p = idx[0];
+  for (const x of idx.slice(1).concat(NaN)) { if (x === p + 1) { p = x; continue; } r.push(s === p ? `${s + 1}` : `${s + 1}-${p + 1}`); s = p = x; }
+  return r.join(",");
+};
+const pdfName = (v, fb) => { let n = (v || "").trim() || fb; return /\.pdf$/i.test(n) ? n : n + ".pdf"; };
+
+/* ── ① 합치기 ── */
+let mFiles = [];
+dropzone($("#mDrop"), $("#mFile"), async files => {
+  const pdfs = files.filter(isPdf);
+  if (pdfs.length < files.length) toast("PDF가 아닌 파일은 빼고 넣었어요");
+  for (const f of pdfs) {
+    const item = { name: f.name, size: f.size, buf: await f.arrayBuffer() };
+    try { item.pages = (await loadPdf(item.buf)).getPageCount(); } catch (e) { item.err = pdfErr(e); }
+    mFiles.push(item);
+  }
+  mRender();
+});
+function listRow(i, n, icon, title, sub, err) {
+  return `<li class="file">${icon}<div class="nm"><b title="${esc(title)}">${esc(title)}</b><span class="${err ? "err" : ""}">${esc(sub)}</span></div>
+    <button class="ib" data-up="${i}" ${i ? "" : "disabled"} aria-label="위로">${svg(I.up)}</button>
+    <button class="ib" data-down="${i}" ${i < n - 1 ? "" : "disabled"} aria-label="아래로">${svg(I.down)}</button>
+    <button class="ib del" data-del="${i}" aria-label="빼기">${svg(I.x)}</button></li>`;
+}
+function listMove(arr, e, after) {
+  const b = e.target.closest("button[data-up],button[data-down],button[data-del]"); if (!b) return;
+  const i = +(b.dataset.up ?? b.dataset.down ?? b.dataset.del);
+  if (b.dataset.up !== undefined) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+  else if (b.dataset.down !== undefined) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+  else { const [x] = arr.splice(i, 1); if (x?.url) URL.revokeObjectURL(x.url); }
+  after();
+}
+function autoName(input, val) { if (!input.value || input.dataset.auto) { input.value = val; input.dataset.auto = "1"; } }
+["#mName","#iName"].forEach(s => $(s).addEventListener("input", e => delete e.target.dataset.auto));
+function mRender() {
+  if (mFiles.length) compact($("#mDrop"), "PDF 더 넣기");
+  $("#mList").innerHTML = mFiles.map((f, i) => listRow(i, mFiles.length, `<span class="no">${i + 1}</span>`, f.name, f.err || `${f.pages}쪽 · ${kb(f.size)}`, f.err)).join("");
+  const ok = mFiles.filter(f => !f.err);
+  $("#mBar").hidden = !mFiles.length;
+  $("#mSum").innerHTML = `<b>${ok.length}개</b> 파일 · 모두 <b>${ok.reduce((s, f) => s + f.pages, 0)}쪽</b>`;
+  autoName($("#mName"), `합친문서_${today()}.pdf`);
+  $("#mGo").disabled = ok.length < 2; $("#mGo").title = ok.length < 2 ? "PDF를 2개 이상 넣어 주세요" : "";
+}
+$("#mList").addEventListener("click", e => listMove(mFiles, e, mRender));
+$("#mGo").addEventListener("click", () => saveFlow({
+  name: pdfName($("#mName").value, `합친문서_${today()}`), kind: "pdf", msg: "합치는 중이에요…",
+  make: async () => {
+    const out = await PDFLib.PDFDocument.create();
+    for (const f of mFiles.filter(f => !f.err)) { const src = await loadPdf(f.buf); (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p)); }
+    return { bytes: await out.save(), info: `${out.getPageCount()}쪽` };
+  }
+}));
+
+/* ── ② 나누기 ── */
+let sFile = null, sSel = new Set(), sCount = 0, sTok = 0;
+dropzone($("#sDrop"), $("#sFile"), async files => {
+  const f = files.find(isPdf); if (!f) return toast("PDF 파일을 넣어 주세요");
+  try {
+    const buf = await f.arrayBuffer(); sCount = (await loadPdf(buf)).getPageCount();
+    sFile = { name: f.name, buf }; sSel = new Set(); const tok = ++sTok;
+    compact($("#sDrop"), `${f.name} · 다른 파일로 바꾸기`); $("#sWork").hidden = false;
+    selectable($("#sPages"), sCount, p => { sSel.has(p) ? sSel.delete(p) : sSel.add(p); sRender(); });
+    sRender(); fillThumbs(buf, $("#sPages"), tok, () => sTok);
+  } catch (e) { toast(pdfErr(e)); }
+});
+function sRender() {
+  $("#sPages").querySelectorAll(".pg").forEach(b => b.setAttribute("aria-pressed", sSel.has(+b.dataset.p)));
+  $("#sSum").innerHTML = `전체 <b>${sCount}쪽</b> 중 <b>${sSel.size}쪽</b> 골랐어요`;
+  $("#sGo").disabled = $("#sEach").disabled = !sSel.size;
+}
+$("#sAll").onclick = () => { sSel = new Set(Array.from({ length: sCount }, (_, i) => i)); sRender(); };
+$("#sNone").onclick = () => { sSel.clear(); sRender(); };
+function applyRange() {
+  const txt = $("#sRange").value.replace(/[~–]/g, "-"); const set = new Set(); let bad = false;
+  for (const part of txt.split(/[,\s]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)(?:-(\d+))?$/); if (!m) { bad = true; continue; }
+    let a = +m[1], b = +(m[2] || m[1]); if (a > b) [a, b] = [b, a];
+    for (let p = a; p <= b; p++) if (p >= 1 && p <= sCount) set.add(p - 1); else bad = true;
+  }
+  if (bad) toast(`쪽 번호를 확인해 주세요 (1~${sCount}쪽)`);
+  if (set.size) { sSel = set; sRender(); }
+}
+$("#sApply").onclick = applyRange;
+$("#sRange").addEventListener("keydown", e => { if (e.key === "Enter") applyRange(); });
+$("#sGo").addEventListener("click", () => {
+  const idx = [...sSel].sort((a, b) => a - b);
+  saveFlow({ name: `${base(sFile.name)}_${rangeLabel(idx).length > 30 ? idx.length + "쪽 뽑음" : rangeLabel(idx) + "쪽"}.pdf`, kind: "pdf", make: async () => {
+    const src = await loadPdf(sFile.buf), out = await PDFLib.PDFDocument.create();
+    (await out.copyPages(src, idx)).forEach(p => out.addPage(p));
+    return { bytes: await out.save(), info: `${idx.length}쪽` };
+  }});
+});
+$("#sEach").addEventListener("click", () => {
+  const idx = [...sSel].sort((a, b) => a - b), b = safeName(base(sFile.name)), pad = String(sCount).length;
+  let srcP = null;
+  const one = async i => { const src = await (srcP ||= loadPdf(sFile.buf)), out = await PDFLib.PDFDocument.create(); out.addPage((await out.copyPages(src, [i]))[0]); return out.save(); };
+  if (idx.length === 1) return saveFlow({ name: `${b}_${idx[0] + 1}쪽.pdf`, kind: "pdf", make: async () => ({ bytes: await one(idx[0]) }) });
+  saveFlow({ name: `${b}_쪽별_${idx.length}개.zip`, kind: "zip", msg: "쪽마다 나누는 중이에요…", make: async () => {
+    const zip = new JSZip();
+    for (const [k, i] of idx.entries()) { busy(true, `쪽마다 나누는 중이에요… ${k + 1}/${idx.length}`); zip.file(`${b}_${String(i + 1).padStart(pad, "0")}쪽.pdf`, await one(i)); }
+    return { bytes: await zip.generateAsync({ type: "uint8array" }), info: `${idx.length}개 파일을 압축(ZIP)` };
+  }});
+});
+
+/* ── ③ 쪽 정리 ── */
+let oFile = null, oPages = [], oTok = 0, dragEl = null; // oPages: [{src, rot, del}] — 화면 순서 그대로
+dropzone($("#oDrop"), $("#oFile"), async files => {
+  const f = files.find(isPdf); if (!f) return toast("PDF 파일을 넣어 주세요");
+  try {
+    const buf = await f.arrayBuffer(), n = (await loadPdf(buf)).getPageCount();
+    oFile = { name: f.name, buf }; const tok = ++oTok;
+    compact($("#oDrop"), `${f.name} · 다른 파일로 바꾸기`); $("#oWork").hidden = false;
+    $("#oPages").innerHTML = Array.from({ length: n }, (_, i) => `<div class="pg" draggable="true" data-p="${i}">${pageCard(i,
+      `<div class="acts"><button class="ib" data-act="left" aria-label="앞으로">${svg(I.left)}</button><button class="ib" data-act="rot" aria-label="오른쪽으로 돌리기">${svg(I.rot)}</button><button class="ib del" data-act="del" aria-label="빼기">${svg(I.trash)}</button><button class="ib" data-act="right" aria-label="뒤로">${svg(I.right)}</button></div>`)}</div>`).join("");
+    oInit(n); fillThumbs(buf, $("#oPages"), tok, () => oTok);
+  } catch (e) { toast(pdfErr(e)); }
+});
+function oInit(n) { oPages = Array.from({ length: n }, (_, i) => ({ src: i, rot: 0, del: false })); oRender(); }
+function oCard(src) { return $("#oPages").querySelector(`.pg[data-p="${src}"]`); }
+function oRender() {
+  const root = $("#oPages");
+  oPages.forEach((p, k) => {
+    const el = oCard(p.src); root.appendChild(el);
+    el.classList.toggle("deleted", p.del);
+    el.querySelector(".n").textContent = p.del ? `원래 ${p.src + 1}쪽` : (n => `${n}쪽${n !== p.src + 1 ? ` (원래 ${p.src + 1})` : ""}`)(oPages.slice(0, k + 1).filter(x => !x.del).length);
+    const t = el.querySelector(".thumb > *"); if (t) t.style.transform = p.rot ? `rotate(${p.rot}deg) scale(${p.rot % 180 ? .7 : 1})` : "";
+    const d = el.querySelector('[data-act="del"]'); d.innerHTML = svg(p.del ? I.undo : I.trash); d.setAttribute("aria-label", p.del ? "되살리기" : "빼기");
+    el.querySelector('[data-act="left"]').disabled = k === 0;
+    el.querySelector('[data-act="right"]').disabled = k === oPages.length - 1;
+  });
+  const kept = oPages.filter(p => !p.del).length, changed = oPages.some((p, k) => p.rot || p.del || p.src !== k);
+  $("#oSum").innerHTML = `남는 쪽 <b>${kept}쪽</b> · 뺀 쪽 <b>${oPages.length - kept}쪽</b>${changed ? "" : " · 아직 바꾼 것 없음"}`;
+  $("#oGo").disabled = !kept || !changed;
+}
+/* 쪽 그림이 나중에 그려지면 회전 표시를 다시 입힘 */
+new MutationObserver(() => { if (oPages.length) oPages.forEach(p => { const t = oCard(p.src)?.querySelector(".thumb > canvas"); if (t && p.rot && !t.style.transform) t.style.transform = `rotate(${p.rot}deg) scale(${p.rot % 180 ? .7 : 1})`; }); })
+  .observe($("#oPages"), { childList: true, subtree: true });
+$("#oPages").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const k = oPages.findIndex(p => p.src === +b.closest(".pg").dataset.p), p = oPages[k];
+  if (b.dataset.act === "rot") p.rot = (p.rot + 90) % 360;
+  else if (b.dataset.act === "del") p.del = !p.del;
+  else if (b.dataset.act === "left" && k > 0) [oPages[k - 1], oPages[k]] = [oPages[k], oPages[k - 1]];
+  else if (b.dataset.act === "right" && k < oPages.length - 1) [oPages[k + 1], oPages[k]] = [oPages[k], oPages[k + 1]];
+  oRender();
+});
+$("#oPages").addEventListener("dragstart", e => { dragEl = e.target.closest(".pg"); if (!dragEl) return; dragEl.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragEl.dataset.p); });
+$("#oPages").addEventListener("dragend", () => { dragEl?.classList.remove("dragging"); dragEl = null; document.querySelectorAll(".drop-before,.drop-after").forEach(x => x.classList.remove("drop-before","drop-after")); });
+$("#oPages").addEventListener("dragover", e => {
+  if (!dragEl) return; e.preventDefault(); e.stopPropagation();
+  const t = e.target.closest(".pg"); document.querySelectorAll(".drop-before,.drop-after").forEach(x => x.classList.remove("drop-before","drop-after"));
+  if (!t || t === dragEl) return; const r = t.getBoundingClientRect();
+  t.classList.add(e.clientX < r.left + r.width / 2 ? "drop-before" : "drop-after");
+});
+$("#oPages").addEventListener("drop", e => {
+  if (!dragEl) return; e.preventDefault(); e.stopPropagation();
+  const t = e.target.closest(".pg"); if (!t || t === dragEl) return;
+  const r = t.getBoundingClientRect(), after = e.clientX >= r.left + r.width / 2;
+  const from = oPages.findIndex(p => p.src === +dragEl.dataset.p), [moved] = oPages.splice(from, 1);
+  let to = oPages.findIndex(p => p.src === +t.dataset.p); if (after) to++;
+  oPages.splice(to, 0, moved); oRender();
+});
+$("#oRotAll").onclick = () => { oPages.forEach(p => { if (!p.del) p.rot = (p.rot + 90) % 360; }); oRender(); };
+$("#oReset").onclick = () => { oPages.sort((a, b) => a.src - b.src).forEach(p => { p.rot = 0; p.del = false; }); oRender(); };
+$("#oGo").addEventListener("click", () => saveFlow({ name: `${base(oFile.name)}_정리.pdf`, kind: "pdf", make: async () => {
+  const src = await loadPdf(oFile.buf), out = await PDFLib.PDFDocument.create(), kept = oPages.filter(p => !p.del);
+  const copied = await out.copyPages(src, kept.map(p => p.src));
+  copied.forEach((pg, k) => { if (kept[k].rot) pg.setRotation(PDFLib.degrees((pg.getRotation().angle + kept[k].rot) % 360)); out.addPage(pg); });
+  return { bytes: await out.save(), info: `${kept.length}쪽` };
+}}));
+
+/* ── ④ 사진 → PDF ── */
+let iFiles = [];
+dropzone($("#iDrop"), $("#iFile"), files => {
+  const imgs = files.filter(isImg);
+  if (imgs.length < files.length) toast("사진이 아닌 파일은 빼고 넣었어요");
+  imgs.sort((a, b) => a.name.localeCompare(b.name, "ko", { numeric: true }))
+      .forEach(f => iFiles.push({ file: f, name: f.name, size: f.size, url: URL.createObjectURL(f) }));
+  iRender();
+});
+function iRender() {
+  if (iFiles.length) compact($("#iDrop"), "사진 더 넣기");
+  $("#iList").innerHTML = iFiles.map((f, i) => listRow(i, iFiles.length, `<span class="no">${i + 1}</span><img src="${f.url}" alt="">`, f.name, `${i + 1}쪽 · ${kb(f.size)}`)).join("");
+  $("#iOpts").hidden = !iFiles.length;
+  $("#iSum").innerHTML = `사진 <b>${iFiles.length}장</b> → PDF <b>${iFiles.length}쪽</b>`;
+  autoName($("#iName"), `사진모음_${today()}.pdf`);
+}
+$("#iList").addEventListener("click", e => listMove(iFiles, e, iRender));
+async function imgToJpeg(file) { // 방향 바로잡고 너무 큰 사진은 줄여서 JPG로
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+  return { bytes: await blob.arrayBuffer(), w: c.width, h: c.height };
+}
+$("#iGo").addEventListener("click", () => {
+  const fit = document.querySelector('input[name="iFit"]:checked').value;
+  saveFlow({ name: pdfName($("#iName").value, `사진모음_${today()}`), kind: "pdf", msg: "사진을 PDF로 만드는 중이에요…", make: async () => {
+    const out = await PDFLib.PDFDocument.create(); let skipped = 0;
+    for (const f of iFiles) {
+      let j; try { j = await imgToJpeg(f.file); } catch { skipped++; continue; }
+      const img = await out.embedJpg(j.bytes);
+      if (fit === "a4") {
+        const land = j.w > j.h, W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, m = 28;
+        const s = Math.min((W - m * 2) / j.w, (H - m * 2) / j.h), w = j.w * s, h = j.h * s;
+        out.addPage([W, H]).drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+      } else {
+        const w = j.w * 0.75, h = j.h * 0.75; out.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+      }
+    }
+    if (!out.getPageCount()) throw new UserError("사진을 읽지 못했어요. 아이폰 HEIC 사진은 JPG로 바꿔서 넣어 주세요");
+    return { bytes: await out.save(), info: `${out.getPageCount()}쪽${skipped ? ` (못 읽은 사진 ${skipped}장 뺌)` : ""}` };
+  }});
+});
+
+/* ── ⑤ PDF → 사진 ── */
+let jFile = null, jSel = new Set(), jCount = 0, jTok = 0;
+dropzone($("#jDrop"), $("#jFile"), async files => {
+  const f = files.find(isPdf); if (!f) return toast("PDF 파일을 넣어 주세요");
+  try {
+    const buf = await f.arrayBuffer(); jCount = (await loadPdf(buf)).getPageCount();
+    jFile = { name: f.name, buf }; jSel = new Set(Array.from({ length: jCount }, (_, i) => i)); const tok = ++jTok;
+    compact($("#jDrop"), `${f.name} · 다른 파일로 바꾸기`); $("#jWork").hidden = false;
+    selectable($("#jPages"), jCount, p => { jSel.has(p) ? jSel.delete(p) : jSel.add(p); jRender(); });
+    jRender(); fillThumbs(buf, $("#jPages"), tok, () => jTok);
+  } catch (e) { toast(pdfErr(e)); }
+});
+function jRender() {
+  $("#jPages").querySelectorAll(".pg").forEach(b => b.setAttribute("aria-pressed", jSel.has(+b.dataset.p)));
+  $("#jSum").innerHTML = `<b>${jSel.size}쪽</b>을 사진으로 바꿔요${jSel.size > 1 ? " · 압축(ZIP) 파일 하나로 저장" : ""}`;
+  $("#jGo").disabled = !jSel.size;
+}
+$("#jAll").onclick = () => { jSel = new Set(Array.from({ length: jCount }, (_, i) => i)); jRender(); };
+$("#jNone").onclick = () => { jSel.clear(); jRender(); };
+$("#jGo").addEventListener("click", () => {
+  const idx = [...jSel].sort((a, b) => a - b), scale = +$("#jQ").value, b = safeName(base(jFile.name)), pad = String(jCount).length;
+  const shot = async (doc, i) => { const c = await renderPage(doc, i + 1, 0, scale); return (await new Promise(r => c.toBlob(r, "image/jpeg", 0.9))).arrayBuffer(); };
+  if (idx.length === 1) return saveFlow({ name: `${b}_${idx[0] + 1}쪽.jpg`, kind: "jpg", msg: "사진으로 바꾸는 중이에요…",
+    make: async () => ({ bytes: await shot(await openJs(jFile.buf), idx[0]) }) });
+  saveFlow({ name: `${b}_사진_${idx.length}장.zip`, kind: "zip", msg: "사진으로 바꾸는 중이에요…", make: async () => {
+    const doc = await openJs(jFile.buf), zip = new JSZip();
+    for (const [k, i] of idx.entries()) { busy(true, `사진으로 바꾸는 중이에요… ${k + 1}/${idx.length}`); zip.file(`${b}_${String(i + 1).padStart(pad, "0")}쪽.jpg`, await shot(doc, i)); }
+    return { bytes: await zip.generateAsync({ type: "uint8array" }), info: `사진 ${idx.length}장을 압축(ZIP)` };
+  }});
+});
+
+/* ── ⑥ 쪽 번호 ── */
+let nFile = null, nCount = 0;
+dropzone($("#nDrop"), $("#nFile"), async files => {
+  const f = files.find(isPdf); if (!f) return toast("PDF 파일을 넣어 주세요");
+  try {
+    const buf = await f.arrayBuffer(); nCount = (await loadPdf(buf)).getPageCount();
+    nFile = { name: f.name, buf }; compact($("#nDrop"), `${f.name} · 다른 파일로 바꾸기`); $("#nWork").hidden = false; nRender();
+  } catch (e) { toast(pdfErr(e)); }
+});
+function nText(k, total) { const f = $("#nFmt").value; return f === "dash" ? `- ${k} -` : f === "of" ? `${k} / ${total}` : `${k}`; }
+function nRender() {
+  const skip = $("#nSkip").checked, start = Math.max(0, parseInt($("#nStart").value) || 0), numbered = nCount - (skip ? 1 : 0);
+  const last = start + numbered - 1, total = last;
+  $("#nGo").disabled = numbered < 1;
+  $("#nSum").innerHTML = numbered < 1 ? `전체 <b>${nCount}쪽</b> · 표지를 빼면 번호 넣을 쪽이 없어요` : `전체 <b>${nCount}쪽</b> · 번호는 <b>${nText(start, total)}</b> 부터 <b>${nText(last, total)}</b> 까지`;
+}
+["#nPos","#nFmt","#nStart","#nSkip"].forEach(s => $(s).addEventListener("input", () => nFile && nRender()));
+$("#nGo").addEventListener("click", () => saveFlow({ name: `${base(nFile.name)}_쪽번호.pdf`, kind: "pdf", make: async () => {
+  const doc = await loadPdf(nFile.buf), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  const skip = $("#nSkip").checked, start = Math.max(0, parseInt($("#nStart").value) || 0), pos = $("#nPos").value;
+  const pages = doc.getPages(), total = start + pages.length - (skip ? 1 : 0) - 1, size = 10.5;
+  pages.forEach((pg, i) => {
+    if (skip && i === 0) return;
+    const txt = nText(start + i - (skip ? 1 : 0), total), tw = font.widthOfTextAtSize(txt, size);
+    const { width: W, height: H } = pg.getSize(), m = 28;
+    const rot = ((pg.getRotation().angle % 360) + 360) % 360;
+    // 화면에 보이는 방향 기준 좌표 → 회전된 쪽이면 실제 좌표로 바꿈
+    const vw = rot % 180 ? H : W, vh = rot % 180 ? W : H;
+    let x = pos === "bc" ? (vw - tw) / 2 : vw - m - tw, y = pos === "tr" ? vh - m - size : m;
+    let px = x, py = y, deg = 0;
+    if (rot === 90) { px = W - y; py = x; deg = 90; }
+    else if (rot === 180) { px = W - x; py = H - y; deg = 180; }
+    else if (rot === 270) { px = y; py = H - x; deg = 270; }
+    pg.drawText(txt, { x: px, y: py, size, font, color: PDFLib.rgb(0.2, 0.2, 0.2), rotate: PDFLib.degrees(deg) });
+  });
+  return { bytes: await doc.save(), info: `${pages.length - (skip ? 1 : 0)}쪽에 번호` };
+}}));
+</script>
+</body>
+</html>
